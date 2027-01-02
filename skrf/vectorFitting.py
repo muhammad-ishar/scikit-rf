@@ -2954,7 +2954,7 @@ class VectorFittingParametric:
         """
 
         # copy self.networkset[0] to create a network with the same frequency vector and parameters
-        nw = self.networkset[0]
+        nw = self.networkset[0].copy()
 
         # overwrite the parameter values and the s-matrix with the interpolated parametric model response
         nw.params = params

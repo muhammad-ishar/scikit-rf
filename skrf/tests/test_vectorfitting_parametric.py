@@ -43,3 +43,15 @@ class VectorFittingParametricTestCase(unittest.TestCase):
             vf_response = self.vf.get_model_response(nw.params, nw.f)
             vf2_response = vf2.get_model_response(nw.params, nw.f)
             self.assertTrue(np.allclose(vf_response, vf2_response))
+
+    def test_local_vectorfit_keeps_networkset(self):
+        # creating local models must not change the networks of the parametric model
+        originals = [nw.copy() for nw in self.nwset]
+
+        vf_local = self.vf.get_local_vectorfit({'D': 110})
+        self.vf.get_local_vectorfit({'D': 150})
+
+        self.assertEqual(vf_local.network.params, {'D': 110})
+        for nw, original in zip(self.nwset, originals):
+            self.assertEqual(nw.params, original.params)
+            np.testing.assert_array_equal(nw.s, original.s)
