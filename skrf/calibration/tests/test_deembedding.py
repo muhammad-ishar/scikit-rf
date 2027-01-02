@@ -627,6 +627,38 @@ class DeembeddingTestCase(unittest.TestCase):
         self.assertTrue(np.round(qm['causality']['value'], 4) == 10.0500,
                         'TD quality causality violation')
 
+    def test_IEEEP370_TD_QM_with_dc(self):
+        """
+        Test IEEEP370_TD_QM with a network that has a dc point.
+
+        The violations are known by construction and must be found with and
+        without the dc point. The last point of this sweep is rounded up when it
+        is computed from the frequency step.
+        """
+        freq = rf.Frequency(0, 16, 721, 'GHz')
+        # causal line with skin effect losses and a dc resistance
+        gamma = 0.35 * np.sqrt(freq.f / 1e9) * (1 + 1j) + 2j * pi * freq.f * 2 / c
+        m = rf.media.DefinedGammaZ0(frequency = freq, z0_port = 50, z0 = 55, gamma = gamma)
+        line = m.resistor(1) ** m.line(0.1, 'm')
+
+        non_causal = line.copy()
+        non_causal.s = line.s * np.exp(2j * pi * freq.f * 1.2e-9)[:, None, None]
+        non_passive = line.copy()
+        non_passive.s[:, [0, 1], [1, 0]] *= 1.3
+        non_reciprocal = line.copy()
+        non_reciprocal.s[:, 1, 0] *= 0.6
+
+        for ntwk, violation in [(line, None), (non_causal, 'causality'), (non_passive, 'passivity'),
+                                (non_reciprocal, 'reciprocity')]:
+            for ntwk_in in [ntwk, ntwk[1:]]:
+                td_qm = IEEEP370_TD_QM(1e9, 32, 0.4)
+                qm = td_qm.check_se_quality(ntwk_in)
+                # the input points are already harmonic and must not change
+                np.testing.assert_allclose(td_qm.ntwk_interpolated.s[-len(ntwk_in):], ntwk_in.s, atol = 1e-12)
+                for metric in ['causality', 'passivity', 'reciprocity']:
+                    self.assertEqual(qm[metric]['evaluation'], 'poor' if metric == violation else 'good',
+                                     f'{metric} with {violation} violation, first point {ntwk_in.f[0]} Hz')
+
 
 # ---------------------------------------------------------------------------
 # Synthetic N coupled lines, for Modal_NZC_2xThru

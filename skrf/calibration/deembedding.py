@@ -2289,7 +2289,8 @@ class IEEEP370_TD_QM:
             f_new = df * np.arange(0, np.ceil(f[0] / df))
             f_extra = np.append(f_new, f)
         N_interp = np.floor(f_extra[-1]/df)
-        f_interp = df * np.arange(0, N_interp + 1)
+        # rounding errors must not move the last point above the input range
+        f_interp = np.minimum(df * np.arange(0, N_interp + 1), f_extra[-1])
         s = zeros((len(f_extra), nports, nports), dtype = complex)
         s_interp = zeros((len(f_interp), nports, nports), dtype = complex)
         for i in range(nports):
@@ -2297,13 +2298,13 @@ class IEEEP370_TD_QM:
                 # dc extrapolation
                 if f[0] == 0:
                     s[:, i, j] = ntwk.s[:, i, j]
-                    s[0] = np.real(s[0, i, j])
+                    s[0, i, j] = np.real(s[0, i, j])
                 else:
                     s[:, i, j] = self.extrapolate_to_dc_ij(f, f_new,
                                               ntwk.s[:, i, j])
-                    # interpolate to the harmonic sweep
-                    s_interp[:, i, j] = self.interpolate_ij(f_extra, f_interp,
-                                                   s[:, i, j])
+                # interpolate to the harmonic sweep
+                s_interp[:, i, j] = self.interpolate_ij(f_extra, f_interp,
+                                               s[:, i, j])
         # enforce passivity of extrapolated points
         i = 0
         D_max = np.max(np.array([1., norm_0]))
